@@ -1,0 +1,11 @@
+:root {
+    color-scheme: light;
+    --bg: #f8f1dd; --background: var(--bg);
+    --surface: #fffbef; --ink: #342b20; --muted: #6d6049;
+    --accent: #855733; --border: #d9c88e; --wash: #eee1ad;
+    --rail: #daebca; --on-rail: #294331; --on-accent: #fffdf8;
+    --error: #a72338;
+    --display: "Baskerville","Songti SC",serif; --type: "Songti SC",serif;
+    --radius: 2px; --gutter: 42px; --title: 43px;
+    --base: 14px;
+}
