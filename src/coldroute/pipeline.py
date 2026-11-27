@@ -46,8 +46,7 @@ def run(capacity=None):
             "待核证据": len(packages.lines) - packages.usable_trips,
             "已用复核时段": board.used_slots,
             "累计度时": round(packages.total_degree_hours, 2),
-        },
-        "columns": {
+        },        "columns": {
             "waybill": "运单",
             "carrier": "主暴露段承运方",
             "dose": "剂量（度时）",
@@ -75,3 +74,7 @@ def run(capacity=None):
             },
         ],
     }
+
+
+from .carrier_appeals import *  # noqa: E402,F401,F403
+from .carrier_appeals.engine import __getattr__  # noqa: E402,F401

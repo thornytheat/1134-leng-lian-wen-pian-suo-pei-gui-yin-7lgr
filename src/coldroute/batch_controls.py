@@ -4,6 +4,8 @@ from .thermal_exposure import diagnostics as thermal_exposure
 from .liability_model import diagnostics as liability_model
 from .claim_triage import diagnostics as claim_triage
 from .carrier_dossier import diagnostics as carrier_dossier
+from .carrier_appeals import *  # noqa: F401,F403
+from .carrier_appeals.engine import __getattr__  # noqa: F401
 
 PROJECTIONS = (
     handoff_scans,

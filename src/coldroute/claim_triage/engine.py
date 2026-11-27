@@ -64,3 +64,6 @@ def urgency_breakdown(board):
         priority: sum(row.priority == priority for row in board.orders)
         for priority in range(5)
     }
+
+
+from ..carrier_appeals.engine import __getattr__  # noqa: E402,F401

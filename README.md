@@ -18,6 +18,11 @@ docker compose up --build -d
 - 责任分类 `liability_model`
 - 索赔排队 `claim_triage`
 - 证据送审 `carrier_dossier`
+- 承运商申诉回执 `carrier_appeals`
+
+## 申诉回执
+
+`POST /api/appeal-receipts` 接收 `{"appeals": [...]}`，按申诉号幂等出具现行回执。缺失段的可能结果能越过判决边界时返回「挂起补证」，否则返回「驳回申诉/维持原判」。计算只使用 `submitted_at`（或 `as_of`）前已入库的扫描；晚到证据放入 `next_appeal_scans`。同版交接冲突或有效覆盖率低于 72% 时锁定原赔付。同一 `appeal_id` 重算只替换一份现行回执。
 
 ## 查看运行结果
 

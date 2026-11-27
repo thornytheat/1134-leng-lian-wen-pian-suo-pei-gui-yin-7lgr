@@ -72,3 +72,6 @@ def apportioned(trips):
     return {
         carrier: round(fsum(degrees), 5) for carrier, degrees in sorted(grouped.items())
     }
+
+
+from ..carrier_appeals.engine import __getattr__  # noqa: E402,F401

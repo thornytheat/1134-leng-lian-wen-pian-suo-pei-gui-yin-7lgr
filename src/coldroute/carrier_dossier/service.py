@@ -19,3 +19,6 @@ def evidence(dossier, trips):
         "承运商剂量": apportioned(trips),
         "整理方": dossier.operator,
     }
+
+
+from ..carrier_appeals.engine import __getattr__  # noqa: E402,F401

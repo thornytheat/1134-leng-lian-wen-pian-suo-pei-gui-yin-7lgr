@@ -17,6 +17,7 @@
       <h2>冷链理赔</h2>
       <nav aria-label="业务环节">
         {% for slug, label in modules %}<button type="button" data-stage="{{ slug }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+        <button type="button" id="appeal-nav" aria-controls="appeal-heading">承运商申诉回执</button>
       </nav>
     </aside>
     <main class="content" id="main">
@@ -42,6 +43,13 @@
           <div class="panel-heading"><h2 id="decision-heading">索赔复核队列</h2><p id="row-count"></p>
           <input id="row-filter" type="search" autocomplete="off" aria-label="筛选记录" placeholder="筛选记录"></div>
           <div id="rows" class="table-scroll" tabindex="0" role="region" aria-label="索赔复核队列"></div>
+        </section>
+        <section class="panel appeal-receipts" aria-labelledby="appeal-heading">
+          <div class="panel-heading">
+            <h2 id="appeal-heading">承运商申诉回执</h2>
+            <p id="appeal-summary">到期申诉的等证/维持结论；同版冲突或覆盖不足时锁定原赔付</p>
+          </div>
+          <div id="appeal-receipt-table" class="table-scroll" tabindex="0" role="region" aria-label="承运商申诉回执"></div>
         </section>
       </div>
       <footer class="statusbar">

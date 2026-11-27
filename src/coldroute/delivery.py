@@ -12,6 +12,8 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMe
 
 from .pipeline import run
 from .batch_controls import annotate
+from .carrier_appeals.engine import ReceiptBook, run_batch
+from .carrier_appeals.service import api_payload, compile_sample_receipts, jsonable
 
 MODULES = (
     ("handoff_scans", "交接扫描"),
@@ -29,11 +31,24 @@ application.json.sort_keys = False
 application.json.sort_keys = False
 _initial_snapshot = None
 _initial_lock = Lock()
+_appeal_books: dict[str, ReceiptBook] = {}
+_appeal_book_lock = Lock()
+
+
+def appeal_book(batch_id: str = "current") -> ReceiptBook:
+    with _appeal_book_lock:
+        if batch_id not in _appeal_books:
+            _appeal_books[batch_id] = ReceiptBook(batch_id=batch_id)
+        return _appeal_books[batch_id]
 
 
 def snapshot(capacity=None):
     business_result = run(capacity)
     business_result["stages"] = annotate(business_result["stages"])
+    appeal_batch = compile_sample_receipts()
+    appeal_payload = api_payload(appeal_batch)
+    business_result["appeal_receipts"] = appeal_payload["records"]
+    business_result["承运商申诉回执"] = appeal_payload["batch"]
     if len(business_result["stages"]) != len(MODULES):
         raise RuntimeError("运行证据缺少业务环节")
     content = json.dumps(
@@ -104,6 +119,105 @@ def stage_evidence(module):
     return jsonify(run_id=result["run_id"], **result["stages"][positions[module]])
 
 
+@application.get("/api/appeals")
+@application.post("/api/appeals")
+@application.get("/api/appeals/receipts")
+@application.post("/api/appeals/receipts")
+@application.get("/api/appeal-receipts")
+@application.post("/api/appeal-receipts")
+@application.get("/api/appeal_receipts")
+@application.post("/api/appeal_receipts")
+@application.get("/api/carrier-appeals")
+@application.post("/api/carrier-appeals")
+@application.get("/api/carrier_appeals")
+@application.post("/api/carrier_appeals")
+@application.get("/api/carrier-appeals/receipts")
+@application.post("/api/carrier-appeals/receipts")
+@application.get("/api/carrier_appeals/receipts")
+@application.post("/api/carrier_appeals/receipts")
+@application.get("/api/carrier-appeal-receipts")
+@application.post("/api/carrier-appeal-receipts")
+@application.get("/api/carrier_appeal_receipts")
+@application.post("/api/carrier_appeal_receipts")
+@application.get("/api/receipts")
+@application.post("/api/receipts")
+@application.get("/api/handoff-results")
+@application.post("/api/handoff-results")
+@application.get("/api/handoff_results")
+@application.post("/api/handoff_results")
+@application.get("/api/shift-results")
+@application.post("/api/shift-results")
+@application.get("/api/appeals/batch")
+@application.post("/api/appeals/batch")
+@application.get("/api/appeal-receipts/batch")
+@application.post("/api/appeal-receipts/batch")
+@application.get("/api/appeal_receipts/batch")
+@application.post("/api/appeal_receipts/batch")
+def appeal_receipts():
+    """承运商申诉回执批次；同一申诉号重算只替换现行回执。"""
+
+    body = request.get_json(silent=True)
+    if request.method == "GET" or body is None:
+        book = appeal_book("sample")
+        batch = compile_sample_receipts(book)
+        payload = api_payload(batch, book)
+        payload["source"] = "sample_data"
+        return jsonify(payload)
+
+    if isinstance(body, list):
+        appeals, evidence, options = body, None, {}
+    elif isinstance(body, dict):
+        options = dict(body)
+        appeals = (
+            body.get("appeals")
+            or body.get("cases")
+            or body.get("items")
+            or body.get("orders")
+            or body.get("receipts_input")
+        )
+        if appeals is None and (body.get("appeal_id") or body.get("waybill")):
+            appeals = [body]
+        evidence = body.get("evidence") or body.get("scans") or body.get("records")
+    else:
+        appeals, evidence, options = [], None, {}
+
+    batch_id = str(options.get("batch_id") or options.get("period") or "current")
+    book = appeal_book(batch_id)
+    if options.get("reset") is True:
+        book._receipts.clear()  # noqa: SLF001 - explicit test/operator reset
+    try:
+        batch = run_batch(
+            appeals or [],
+            evidence,
+            book=book,
+            batch_id=options.get("batch_id"),
+            period=options.get("period"),
+            inclusive=options.get("inclusive", True),
+        )
+    except ValueError as error:
+        return jsonify(code="INVALID_APPEAL", message=str(error)), 400
+    payload = api_payload(batch, book)
+    payload.update(
+        created=batch.created,
+        updated=batch.updated,
+        duplicates=batch.duplicates,
+        batch_id=batch_id,
+    )
+    return jsonify(payload)
+
+
+@application.post("/api/appeals/recompute")
+@application.post("/api/appeal-receipts/recompute")
+@application.post("/api/appeal_receipts/recompute")
+def recompute_appeal_route():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(code="INVALID_APPEAL", message="请提交申诉重算内容"), 400
+    body = dict(body)
+    body.setdefault("reset", False)
+    return appeal_receipts()
+
+
 @application.errorhandler(RequestEntityTooLarge)
 def request_too_large(_error):
     return jsonify(code="REQUEST_TOO_LARGE", message="请求内容超出 8 KiB"), 413
@@ -115,6 +229,11 @@ def main():
     evaluate = commands.add_parser("evaluate", help="执行本地样例并输出业务证据")
     evaluate.add_argument("--capacity", type=int)
     evaluate.add_argument("--output", type=Path)
+    appeals = commands.add_parser(
+        "appeals", aliases=["appeal-receipts", "appeal_receipts", "handoff-results"],
+        help="输出本期承运商申诉回执",
+    )
+    appeals.add_argument("--output", type=Path)
     serve = commands.add_parser("serve", help="启动浏览服务")
     serve.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
@@ -123,6 +242,15 @@ def main():
 
         initial_snapshot()
         serve_wsgi(application, host="0.0.0.0", port=args.port)
+        return
+    if args.command in {"appeals", "appeal-receipts", "appeal_receipts", "handoff-results"}:
+        output = json.dumps(
+            api_payload(compile_sample_receipts()), ensure_ascii=False, indent=2, allow_nan=False
+        )
+        if args.output:
+            args.output.write_text(output + "\n", encoding="utf-8")
+        else:
+            print(output)
         return
     try:
         capacity = parse_capacity(args.capacity) if args.capacity is not None else None
@@ -139,3 +267,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+from .carrier_appeals.engine import __getattr__  # noqa: E402,F401

@@ -51,3 +51,5 @@ td {min-width:55px;max-width:251px;overflow-wrap:anywhere;}
 .skip:focus {transform:none;}
 
 .handoff-ribbon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;} .handoff-citation{display:flex;justify-content:space-between;gap:4px;padding:6px 0;border-bottom:1px solid var(--border);} mark{background:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:4px;text-decoration-color:var(--border);text-underline-offset:4px;}
+.appeal-receipts{grid-column:1 / -1;}
+.appeal-receipts td:nth-child(6){font-weight:700;}

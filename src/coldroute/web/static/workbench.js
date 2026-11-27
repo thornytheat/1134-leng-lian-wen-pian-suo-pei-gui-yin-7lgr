@@ -163,6 +163,9 @@ stageLinks.forEach((link, index) => {
         byId('evidence-heading').focus({preventScroll:true});
     });
 });
+byId('appeal-nav')?.addEventListener('click', () => {
+    byId('appeal-heading')?.scrollIntoView({block: 'start', behavior: 'smooth'});
+});
 byId('row-filter').addEventListener('input', () => { if (active) renderRows(); });
 byId('scenario').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -194,6 +197,34 @@ byId('export').addEventListener('click', () => {
 });
 byId('print')?.addEventListener('click', () => window.print());
 
+async function loadAppealReceipts() {
+    const target = byId('appeal-receipt-table');
+    if (!target) return;
+    try {
+        const result = await getResult('/api/appeal-receipts');
+        const labels = {
+            '申诉号': '申诉',
+            '运单': '运单',
+            '承运商': '承运商',
+            '状态': '回执结论',
+            '可反转': '缺失段可反转',
+            '原赔付（分）': '原赔付（分）',
+            '现行赔付（分）': '现行赔付（分）',
+            '依据': '依据',
+            '版本': '现行版本'
+        };
+        const fields = Object.keys(labels);
+        const records = (result.records || []).map((record) => Object.fromEntries(
+            fields.map((key) => [labels[key], record[key]])
+        ));
+        const columns = Object.fromEntries(fields.map((key) => [labels[key], labels[key]]));
+        byId('appeal-summary').textContent = result.batch?.summary || `${result.count || 0} 份现行回执`;
+        renderTable(target, records, columns);
+    } catch (error) {
+        target.textContent = `申诉回执载入失败：${error.message}`;
+    }
+}
+
 (async () => {
     try {
         render(await getResult('/api/overview'));
@@ -202,4 +233,5 @@ byId('print')?.addEventListener('click', () => window.print());
     } catch (error) {
         announce(error.message, true);
     }
+    loadAppealReceipts();
 })();

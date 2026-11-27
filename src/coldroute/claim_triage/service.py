@@ -33,3 +33,6 @@ def evidence(board):
         ],
         "优先级分布": urgency_breakdown(board),
     }
+
+
+from ..carrier_appeals.engine import __getattr__  # noqa: E402,F401
